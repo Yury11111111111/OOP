@@ -69,11 +69,11 @@ public:
     int getLocationId() const { return locationId; }
 };
 
-class Exam {
+class Lesson {
     int groupId, teacherId, timeSlotId;
     string name;
 public:
-    Exam(const string& name, int groupId, int teacherId, int tsId)
+    Lesson(const string& name, int groupId, int teacherId, int tsId)
         : name(name), groupId(groupId), teacherId(teacherId), timeSlotId(tsId) {
     }
     string getName() const { return name; }
@@ -110,7 +110,7 @@ public:
 };
 
 class Scheduler {
-    vector<Exam> exams;
+    vector<Lesson> lessons;
     vector<Classroom> classrooms;
     vector<TimeSlot> timeSlots;
     vector<Group> groups;
@@ -118,8 +118,8 @@ class Scheduler {
 
     DistanceMap distanceMap;
 
-    vector<int> examOrder;
-    vector<int> previousExam;
+    vector<int> lessonOrder;
+    vector<int> previouslesson;
 
     vector<int> currentAssignment;
     vector<int> bestAssignment;
@@ -133,7 +133,7 @@ public:
     void addGroup(const Group& g) { groups.push_back(g); }
     void addClassroom(const Classroom& c) { classrooms.push_back(c); }
     void addTimeSlot(const TimeSlot& t) { timeSlots.push_back(t); }
-    void addExam(const Exam& e) { exams.push_back(e); }
+    void addLesson(const Lesson& e) { lessons.push_back(e); }
     void addRoad(int f, int t, int d) { distanceMap.addRoad(f, t, d); }
     void calculateShortestPaths() { distanceMap.calculateShortestPaths(); }
 
@@ -152,23 +152,23 @@ private:
     }
 
     bool validateTimeConflicts() const {
-        for (size_t i = 0; i < exams.size(); i++) {
-            const TimeSlot* s1 = findTimeSlot(exams[i].getTimeSlotId());
-            const Group* g = findGroup(exams[i].getGroupId());
-            const Teacher* t = findTeacher(exams[i].getTeacherId());
+        for (size_t i = 0; i < lessons.size(); i++) {
+            const TimeSlot* s1 = findTimeSlot(lessons[i].getTimeSlotId());
+            const Group* g = findGroup(lessons[i].getGroupId());
+            const Teacher* t = findTeacher(lessons[i].getTeacherId());
             if (!s1 || !g || !t) {
-                cout << "Ошибка: некорректные данные экзамена " << exams[i].getName() << "\n";
+                cout << "Ошибка: некорректные данные экзамена " << lessons[i].getName() << "\n";
                 return false;
             }
-            for (size_t j = i + 1; j < exams.size(); j++) {
-                const TimeSlot* s2 = findTimeSlot(exams[j].getTimeSlotId());
+            for (size_t j = i + 1; j < lessons.size(); j++) {
+                const TimeSlot* s2 = findTimeSlot(lessons[j].getTimeSlotId());
                 if (!s2) return false;
                 if (!s1->overlaps(*s2)) continue;
-                if (exams[i].getGroupId() == exams[j].getGroupId()) {
+                if (lessons[i].getGroupId() == lessons[j].getGroupId()) {
                     cout << "Конфликт группы: " << g->getName() << "\n";
                     return false;
                 }
-                if (exams[i].getTeacherId() == exams[j].getTeacherId()) {
+                if (lessons[i].getTeacherId() == lessons[j].getTeacherId()) {
                     cout << "Конфликт преподавателя: " << t->getName() << "\n";
                     return false;
                 }
@@ -177,52 +177,52 @@ private:
         return true;
     }
 
-    void prepareExamOrder() {
-        examOrder.resize(exams.size());
-        for (size_t i = 0; i < exams.size(); i++) examOrder[i] = (int)i;
+    void preparelessonOrder() {
+        lessonOrder.resize(lessons.size());
+        for (size_t i = 0; i < lessons.size(); i++) lessonOrder[i] = (int)i;
 
-        sort(examOrder.begin(), examOrder.end(), [&](int a, int b) {
-            const TimeSlot* s1 = findTimeSlot(exams[a].getTimeSlotId());
-            const TimeSlot* s2 = findTimeSlot(exams[b].getTimeSlotId());
+        sort(lessonOrder.begin(), lessonOrder.end(), [&](int a, int b) {
+            const TimeSlot* s1 = findTimeSlot(lessons[a].getTimeSlotId());
+            const TimeSlot* s2 = findTimeSlot(lessons[b].getTimeSlotId());
             return s1->getStart() < s2->getStart();
             });
 
-        previousExam.assign(exams.size(), -1);
+        previouslesson.assign(lessons.size(), -1);
         map<int, int> lastByGroup;
-        for (int exIdx : examOrder) {
-            int gid = exams[exIdx].getGroupId();
+        for (int exIdx : lessonOrder) {
+            int gid = lessons[exIdx].getGroupId();
             auto it = lastByGroup.find(gid);
-            if (it != lastByGroup.end()) previousExam[exIdx] = it->second;
+            if (it != lastByGroup.end()) previouslesson[exIdx] = it->second;
             lastByGroup[gid] = exIdx;
         }
     }
 
-    bool canAssign(int examIndex, int roomIndex) const {
-        const Exam& exam = exams[examIndex];
+    bool canAssign(int lessonIndex, int roomIndex) const {
+        const lesson& lesson = lessons[lessonIndex];
         const Classroom& room = classrooms[roomIndex];
-        const Group* g = findGroup(exam.getGroupId());
-        const TimeSlot* slot = findTimeSlot(exam.getTimeSlotId());
+        const Group* g = findGroup(lesson.getGroupId());
+        const TimeSlot* slot = findTimeSlot(lesson.getTimeSlotId());
         if (!g || !slot) return false;
         if (room.getCapacity() < g->getSize()) return false;
 
-        for (size_t i = 0; i < exams.size(); i++) {
+        for (size_t i = 0; i < lessons.size(); i++) {
             if (currentAssignment[i] != roomIndex) continue;
-            const TimeSlot* other = findTimeSlot(exams[i].getTimeSlotId());
+            const TimeSlot* other = findTimeSlot(lessons[i].getTimeSlotId());
             if (!other) return false;
             if (slot->overlaps(*other)) return false;
         }
         return true;
     }
 
-    int calculateTransitionCost(int examIndex, int roomIndex) const {
-        int prev = previousExam[examIndex];
+    int calculateTransitionCost(int lessonIndex, int roomIndex) const {
+        int prev = previouslesson[lessonIndex];
         if (prev == -1) return 0;
 
         int prevRoom = currentAssignment[prev];
         if (prevRoom == -1) return INF;
 
-        const TimeSlot* prevSlot = findTimeSlot(exams[prev].getTimeSlotId());
-        const TimeSlot* curSlot = findTimeSlot(exams[examIndex].getTimeSlotId());
+        const TimeSlot* prevSlot = findTimeSlot(lessons[prev].getTimeSlotId());
+        const TimeSlot* curSlot = findTimeSlot(lessons[lessonIndex].getTimeSlotId());
         if (!prevSlot || !curSlot) return INF;
 
         int availTime = curSlot->getStart() - prevSlot->getEnd();
@@ -237,10 +237,10 @@ private:
     }
 
     void initializeGreedy() {
-        currentAssignment.assign(exams.size(), -1);
+        currentAssignment.assign(lessons.size(), -1);
         int totalCost = 0;
 
-        for (int exIdx : examOrder) {
+        for (int exIdx : lessonOrder) {
             int bestRoom = -1, bestT = INF;
             for (size_t r = 0; r < classrooms.size(); r++) {
                 if (!canAssign(exIdx, (int)r)) continue;
@@ -248,7 +248,7 @@ private:
                 if (t < bestT) { bestT = t; bestRoom = (int)r; }
             }
             if (bestRoom == -1) {
-                currentAssignment.assign(exams.size(), -1);
+                currentAssignment.assign(lessons.size(), -1);
                 return;
             }
             currentAssignment[exIdx] = bestRoom;
@@ -259,7 +259,7 @@ private:
             bestCost = totalCost;
             bestAssignment = currentAssignment;
         }
-        currentAssignment.assign(exams.size(), -1);
+        currentAssignment.assign(lessons.size(), -1);
     }
 
     void backtrack(int position, int currentCost) {
@@ -267,13 +267,13 @@ private:
 
         if (currentCost >= bestCost) return;
 
-        if (position == (int)examOrder.size()) {
+        if (position == (int)lessonOrder.size()) {
             bestCost = currentCost;
             bestAssignment = currentAssignment;
             return;
         }
 
-        int exIdx = examOrder[position];
+        int exIdx = lessonOrder[position];
 
         vector<pair<int, int>> candidates;
         for (size_t r = 0; r < classrooms.size(); r++) {
@@ -299,15 +299,15 @@ public:
             cout << "\nРасписание содержит конфликты.\n";
             return;
         }
-        if (exams.empty() || classrooms.empty()) {
+        if (lessons.empty() || classrooms.empty()) {
             cout << "\nНедостаточно данных для построения расписания.\n";
             return;
         }
 
-        prepareExamOrder();
+        preparelessonOrder();
 
-        currentAssignment.assign(exams.size(), -1);
-        bestAssignment.assign(exams.size(), -1);
+        currentAssignment.assign(lessons.size(), -1);
+        bestAssignment.assign(lessons.size(), -1);
         bestCost = INF;
         nodesExplored = 0;
 
@@ -328,13 +328,13 @@ public:
 
     void printResult() const {
         cout << "\n========== РЕЗУЛЬТАТ ==========\n";
-        for (int exIdx : examOrder) {
-            const Exam& exam = exams[exIdx];
+        for (int exIdx : lessonOrder) {
+            const lesson& lesson = lessons[exIdx];
             int roomIdx = bestAssignment[exIdx];
-            const Group* g = findGroup(exam.getGroupId());
-            const TimeSlot* slot = findTimeSlot(exam.getTimeSlotId());
-            const Teacher* t = findTeacher(exam.getTeacherId());
-            cout << "\nЭкзамен: " << exam.getName() << "\n";
+            const Group* g = findGroup(lesson.getGroupId());
+            const TimeSlot* slot = findTimeSlot(lesson.getTimeSlotId());
+            const Teacher* t = findTeacher(lesson.getTeacherId());
+            cout << "\nЭкзамен: " << lesson.getName() << "\n";
             cout << "Группа: " << g->getName() << "\n";
             cout << "Преподаватель: " << t->getName() << "\n";
             cout << "Аудитория: " << classrooms[roomIdx].getName() << "\n";
@@ -345,8 +345,8 @@ public:
 
         cout << "\nПереходы (ненулевые):\n";
         bool any = false;
-        for (int exIdx : examOrder) {
-            int prev = previousExam[exIdx];
+        for (int exIdx : lessonOrder) {
+            int prev = previouslesson[exIdx];
             if (prev == -1) continue;
             int pRoom = bestAssignment[prev];
             int cRoom = bestAssignment[exIdx];
@@ -356,7 +356,7 @@ public:
                 classrooms[cRoom].getLocationId());
             if (dist > 0) {
                 any = true;
-                const Group* g = findGroup(exams[exIdx].getGroupId());
+                const Group* g = findGroup(lessons[exIdx].getGroupId());
                 cout << "Группа " << g->getName() << ": "
                     << classrooms[pRoom].getName() << " -> "
                     << classrooms[cRoom].getName()
@@ -367,9 +367,13 @@ public:
     }
 };
 
-int main() {
-    SetConsoleOutputCP(CP_UTF8);
-    SetConsoleCP(CP_UTF8);
+struct Road { int from, to, dist; };
+
+void runTest(const string& title, int groupCount, int groupSize,
+             const vector<vector<int>>& slotGroups,
+             const vector<vector<int>>& slotSubjects,
+             const vector<Road>& roads) {
+    cout << "\n\n========== " << title << " ==========\n";
 
     Scheduler scheduler(6);
 
@@ -378,11 +382,8 @@ int main() {
     scheduler.addTeacher(Teacher(1003, "Преподаватель физики"));
     scheduler.addTeacher(Teacher(1004, "Преподаватель истории"));
 
-    const int GROUP_COUNT = 6;
-    const int STUDENTS_PER_GROUP = 20;
-
-    for (int gi = 0; gi < GROUP_COUNT; gi++) {
-        scheduler.addGroup(Group(gi + 1, "ИВТ-" + to_string(21 + gi), STUDENTS_PER_GROUP));
+    for (int gi = 0; gi < groupCount; gi++) {
+        scheduler.addGroup(Group(gi + 1, "ИВТ-" + to_string(21 + gi), groupSize));
     }
 
     scheduler.addClassroom(Classroom("101", 25, 0));
@@ -390,34 +391,23 @@ int main() {
     scheduler.addClassroom(Classroom("201", 25, 2));
     scheduler.addClassroom(Classroom("202", 25, 3));
 
-    for (int i = 0; i < 3; i++) {
+    int slotCount = (int)slotGroups.size();
+    for (int i = 0; i < slotCount; i++) {
         int start = 8 * 60 + 30 + i * 100;
         scheduler.addTimeSlot(TimeSlot(i + 1, start, start + 90));
     }
 
-    const vector<string> examNames = {
+    const vector<string> lessonNames = {
         "Математика", "Программирование", "Физика", "История"
     };
     const vector<int> teacherIds = { 1001, 1002, 1003, 1004 };
 
-    vector<vector<int>> slotGroups = {
-        { 0, 1, 2, 3 },
-        { 2, 3, 4, 5 },
-        { 0, 1, 4, 5 }
-    };
-
-    vector<vector<int>> slotSubjects = {
-        { 0, 1, 2, 3 },
-        { 0, 1, 2, 3 },
-        { 2, 3, 0, 1 }
-    };
-
-    for (int slot = 0; slot < 3; slot++) {
+    for (int slot = 0; slot < slotCount; slot++) {
         for (int subj = 0; subj < 4; subj++) {
             int gi = slotGroups[slot][subj];
             int si = slotSubjects[slot][subj];
-            scheduler.addExam(Exam(
-                examNames[si],
+            scheduler.addlesson(lesson(
+                lessonNames[si],
                 gi + 1,
                 teacherIds[si],
                 slot + 1
@@ -425,14 +415,40 @@ int main() {
         }
     }
 
-    scheduler.addRoad(0, 4, 350);
-    scheduler.addRoad(1, 4, 350);
-    scheduler.addRoad(2, 4, 550);
-    scheduler.addRoad(2, 5, 250);
-    scheduler.addRoad(3, 5, 300);
-    scheduler.addRoad(4, 5, 150);
-    scheduler.calculateShortestPaths();
+    for (const auto& r : roads) {
+        scheduler.addRoad(r.from, r.to, r.dist);
+    }
 
+    scheduler.calculateShortestPaths();
     scheduler.solve();
+}
+int main() {
+    SetConsoleOutputCP(CP_UTF8);
+    SetConsoleCP(CP_UTF8);
+
+    runTest("ТЕСТ 1: 8 групп, 4 слота — 4-раскраска существует, оптимум 0 м",
+            8, 20,
+            {{0,1,2,3}, {4,5,6,7}, {0,2,4,6}, {1,3,5,7}},
+            {{0,1,2,3}, {1,2,3,0}, {2,3,0,1}, {3,0,1,2}},
+            {{0,4,350}, {1,4,350}, {2,4,550}, {2,5,250}, {3,5,300}, {4,5,1000}});
+
+    runTest("ТЕСТ 2: 6 групп, 3 слота — переходы неизбежны, оптимум 1250 м",
+            6, 20,
+            {{0,1,2,3}, {2,3,4,5}, {0,1,4,5}},
+            {{0,1,2,3}, {0,1,2,3}, {2,3,0,1}},
+            {{0,4,350}, {1,4,350}, {2,4,550}, {2,5,250}, {3,5,300}, {4,5,1000}});
+
+    runTest("ТЕСТ 3: группа 30 студентов, аудитория 25 — нет решения",
+            6, 30,
+            {{0,1,2,3}, {2,3,4,5}, {0,1,4,5}},
+            {{0,1,2,3}, {0,1,2,3}, {2,3,0,1}},
+            {{0,4,350}, {1,4,350}, {2,4,550}, {2,5,250}, {3,5,300}, {4,5,1000}});
+
+    runTest("ТЕСТ 4: все дороги 500 м, переход > 800 м — нет решения",
+            6, 20,
+            {{0,1,2,3}, {2,3,4,5}, {0,1,4,5}},
+            {{0,1,2,3}, {0,1,2,3}, {2,3,0,1}},
+            {{0,4,500}, {1,4,500}, {2,4,500}, {2,5,500}, {3,5,500}, {4,5,500}});
+
     return 0;
 }
