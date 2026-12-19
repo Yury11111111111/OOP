@@ -23,11 +23,7 @@ public:
     User(const User&) = delete;
     User& operator=(const User&) = delete;
 
-    void showData() {
-        cout << name << email;
-    }
-
-
+    virtual ~User() = default;
     virtual void getRole() = 0;
 };
 
@@ -36,6 +32,7 @@ private:
     vector<Course*> courses;
 public:
     Instructor(string name, string email) : User(name, email) {};
+
     ~Instructor() {
         for (Course* course : courses) {
             delete course;
@@ -46,14 +43,15 @@ public:
         Course* course = new Course(courseName);
         courses.push_back(course);
     }
+
     void getCourses() {
         for (Course* course : courses) {
-            cout << course->getName();
+            cout << course->getName() << endl;
         }
     }
 
     void getRole() override {
-        cout << "Instructor";
+        cout << "Instructor" << endl;
     }
 };
 
@@ -69,19 +67,19 @@ public:
 
     void getCourses() {
         for (Course* course : courses) {
-            cout << course->getName();
+            cout << course->getName() << endl;
         }
     }
 
     void getRole() override {
-        cout << "Student";
+        cout << "Student" << endl;
     }
 };
-
 
 int main() {
     Instructor instructor1("instructor1", "instructor1@email.com");
     Student student1("student1", "student1@email.com");
+
     vector<User*> users;
     users.push_back(&instructor1);
     users.push_back(&student1);
@@ -89,5 +87,6 @@ int main() {
     for (User* user : users) {
         user->getRole();
     }
+
     return 0;
 }
