@@ -31,6 +31,19 @@ public:
     }
 };
 
+class ICourseCreator {
+public:
+    virtual void createCourse(string courseName) = 0;
+    virtual ~ICourseCreator() = default;
+};
+
+class ICourseManager {
+public:
+    virtual void publishCourse(Course* course) = 0;
+    virtual void archiveCourse(Course* course) = 0;
+    virtual ~ICourseManager() = default;
+};
+
 class User {
 protected:
     string name;
@@ -51,7 +64,7 @@ public:
     virtual void getRole() = 0;
 };
 
-class Instructor : public User {
+class Instructor : public User, public ICourseCreator {
 private:
     vector<Course*> courses;
 
@@ -64,9 +77,10 @@ public:
         }
     }
 
-    void createCourse(string courseName) {
+    void createCourse(string courseName) override {
         Course* course = new Course(courseName);
         courses.push_back(course);
+        cout << "Course created: " << courseName << endl;
     }
 
     void getCourses() {
@@ -102,9 +116,19 @@ public:
     }
 };
 
-class Admin : public User {
+class Admin : public User, public ICourseManager {
 public:
     Admin(string name, string email) : User(name, email) {};
+
+    void publishCourse(Course* course) override {
+        course->publish();
+        cout << "Published." << endl;
+    }
+
+    void archiveCourse(Course* course) override {
+        course->archive();
+        cout << "Archived." << endl;
+    }
 
     void getRole() override {
         cout << "Admin" << endl;
@@ -130,15 +154,17 @@ int main() {
     cout << "Initial:" << endl;
     course1.showStatus();
 
-    course1.publish();
+    admin1.publishCourse(&course1);
 
     cout << "Publishing:" << endl;
     course1.showStatus();
 
-    course1.archive();
+    admin1.archiveCourse(&course1);
 
     cout << "Archiving:" << endl;
     course1.showStatus();
+
+    instructor1.createCourse("Object-Oriented Programming");
 
     return 0;
 }
